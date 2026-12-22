@@ -1,0 +1,47 @@
+name: Publish release from a build
+
+# Takes the HTML from a finished "Build Axolochi's Craft 26.2" run and publishes
+# it as a normal GitHub Release. No rebuild, so this takes a minute.
+# Use it when the build succeeded but the release is a test pre-release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id (number from the run URL)"
+        required: true
+        default: "51105981377"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: axolochis-craft-26.2
+          path: out
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          test -f out/axolochis-craft-26.2.html
+          {
+            echo "Axolochi's Craft 26.2 - one standalone HTML, built from public 26.2 source."
+            echo
+            echo "Built by run ${GITHUB_RUN_ID}; build run ${{ inputs.run_id }}."
+            echo "File: axolochis-craft-26.2.html"
+            echo
+            echo "Published from the artifact of the successful build."
+          } > notes.md
+          gh release create v26.2 out/axolochis-craft-26.2.html \
+            --title "Axolochi's Craft 26.2" \
+            --notes-file notes.md \
+            --latest

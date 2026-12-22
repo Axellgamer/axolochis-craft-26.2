@@ -1,0 +1,203 @@
+name: Build Axolochi's Craft 26.2
+
+# Builds one standalone HTML: Eaglercraft 26.2 (public workspace) with the
+# known-good Fabric mods built in at build time, branded as Axolochi's Craft.
+#
+# The mod pipeline is the public eagler-modloader-26.2 repo, pinned below.
+# It is downloaded at build time and is never committed here.
+# A browser cannot translate Java jars, so all mod work happens in this build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release build (published as a normal release)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["tools/**", ".github/workflows/build.yml"]
+
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  PIPELINE_REPO: https://github.com/omigabeta/eagler-modloader-26.2
+  PIPELINE_COMMIT: 4ddc5d3f77a13e74011120e02f9cbdc30ce8f19a
+  WORKSPACE_REPO: https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace
+  WORKSPACE_COMMIT: f73bff91f0f0840bc958c09ab536dbba1e146b2e
+
+jobs:
+  build:
+    runs-on: ubuntu-latest   # public repos: 4 cores, 16 GB RAM
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      - name: Get the mod pipeline and the known-good mods (pinned)
+        run: |
+          git init -q pipeline
+          cd pipeline
+          git remote add origin "$PIPELINE_REPO"
+          git fetch -q --depth 1 origin "$PIPELINE_COMMIT"
+          git checkout -q FETCH_HEAD
+          cd ..
+          cp -r pipeline/loader .
+          mkdir -p mods eml
+          cp pipeline/mods/fabric-api-*.jar mods/
+          cp pipeline/mods/modmenu-*.jar mods/
+          cp pipeline/mods/placeholder-api-*.jar mods/
+          ls -la mods
+
+      - name: Download the Eaglercraft 26.2 workspace
+        run: |
+          git init -q workspace
+          cd workspace
+          git remote add origin "$WORKSPACE_REPO"
+          git fetch -q --depth 1 origin "$WORKSPACE_COMMIT"
+          git checkout -q FETCH_HEAD
+          chmod +x gradlew
+          for i in 1 2 3 4 5; do ./gradlew --no-daemon --version >/dev/null && break; echo "Gradle download failed (try $i), retrying"; sleep $((i * 20)); done
+
+      - name: Brand the client as Axolochi's Craft
+        run: |
+          python3 tools/brand.py workspace
+          # One place for the icon: icon/axolochi-icon.png (optional).
+          if [ -f icon/axolochi-icon.png ]; then
+            cp icon/axolochi-icon.png workspace/target_teavm_wasm_gc/src/web/favicon.png
+            echo "Client icon installed."
+          else
+            echo "No client icon yet; keeping the standard favicon."
+          fi
+
+      - name: "Check the mods: can each jar be built in? (seconds)"
+        run: |
+          python3 loader/scan-mods.py mods eml/mod-check.md workspace || { cat eml/mod-check.md >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          cat eml/mod-check.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up build-time Fabric
+        run: chmod +x loader/weave.sh && loader/weave.sh workspace eml
+
+      - name: "Check the mods: apply them to the game (a few minutes)"
+        working-directory: workspace
+        run: ./gradlew --no-daemon --console=plain :game:compileJava
+
+      - name: Explain a failed mod check
+        if: failure()
+        run: |
+          {
+            echo "## Why the build stopped"; echo
+            if [ -f eml/weave.log ]; then
+              echo "Applying the mods to the game failed. The important part of the log:"; echo; echo '```'
+              grep -E "Incompatible|requires|Mod resolution|Unhandled|Caused by|Exception|ERROR|error:" eml/weave.log | head -40
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2 || true
+          free -h; df -h /
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Game sounds from Mojang (not in the workspace)
+        run: |
+          python3 loader/fetch-sounds.py 26.2 eml/sounds eml/music
+          cd workspace
+          mkdir -p target_teavm/build/web
+          cat > ../eml/epk.init.gradle <<'EOF2'
+          allprojects {
+            afterEvaluate { p ->
+              if (p.path != ":target_lwjgl_desktop") return
+              ["sounds", "music"].each { n ->
+                p.tasks.register("emlPack_" + n, JavaExec) {
+                  classpath = p.sourceSets.main.runtimeClasspath
+                  mainClass = "net.lax1dude.eaglercraft.v1_8.sp.server.export.EPKPackagerMain"
+                  args(new File(p.rootDir, "../eml/" + n).absolutePath,
+                       new File(p.rootDir, "target_teavm/build/web/" + n + ".epk").absolutePath,
+                       n + ".epk", "--include-web-unreachable")
+                }
+              }
+            }
+          }
+          EOF2
+          ./gradlew --no-daemon --console=plain -I ../eml/epk.init.gradle :target_lwjgl_desktop:emlPack_sounds :target_lwjgl_desktop:emlPack_music
+          ls -la target_teavm/build/web/
+
+      - name: Patch TeaVM for mods (null checks, missing classes, reflection, Files, UTF8)
+        run: |
+          DEPS="$(ls "$PWD"/eml/deps/*.jar | tr '\n' ':')"
+          mkdir -p eml/patch-teavm && cd eml/patch-teavm
+          javac -nowarn -cp "$DEPS" -d . ../../loader/tools/PatchTeaVM.java
+          JAR="$(ls ../../workspace/wasm-toolchain/teavm-eagler-patch/teavm-core-*.jar | head -1)"
+          unzip -o -q "$JAR" org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          java -cp "$DEPS:." PatchTeaVM org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          jar uf "$JAR" org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          curl -fsSL --retry 5 -o teavm-classlib.jar https://repo1.maven.org/maven2/org/teavm/teavm-classlib/0.13.1/teavm-classlib-0.13.1.jar
+          CL="org/teavm/classlib/java/lang/reflect/TConstructor.class org/teavm/classlib/java/lang/reflect/TMethod.class org/teavm/classlib/java/nio/file/TFiles.class org/teavm/classlib/java/nio/charset/TCharset.class"
+          unzip -o -q teavm-classlib.jar $CL
+          java -cp "$DEPS:." PatchTeaVM $CL
+          jar uf ../../workspace/wasm-toolchain/teavm-eagler-patch/classlib-override.jar $CL
+
+      - name: Build the standalone HTML
+        working-directory: workspace
+        env:
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+          DIAGNOSTIC: ${{ inputs.diagnostic == true || !(startsWith(github.ref, 'refs/tags/v') || inputs.release == true) }}
+          EAGLER_BUILD_CAP_MIB: "13312"
+          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+        run: |
+          mkdir -p ../out
+          npm install --no-audit --no-fund
+          if [ "$RELEASE" = "true" ]; then FAST=""; else FAST="--fast-package"; fi
+          if [ "$DIAGNOSTIC" = "true" ]; then
+            FAST="$FAST --diagnostic"
+            export EAGLER_SERVER_DIAGNOSTIC=1
+            sed -i 's/^  if (diagnostic) {$/  if (false) {/' wasm-toolchain/link-server-standalone.js
+            grep -q '^  if (false) {$' wasm-toolchain/link-server-standalone.js
+          fi
+          node wasm-toolchain/build-single-html.js $FAST --output ../out/axolochis-craft-26.2.html
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: axolochis-craft-26.2
+          path: |
+            out/
+            eml/weave.log
+            eml/gen.log
+          retention-days: 14
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            tag="release-${GITHUB_RUN_NUMBER}"; title="Axolochi's Craft 26.2 (${GITHUB_RUN_NUMBER})"; kind=(--latest)
+          else
+            tag="test-${GITHUB_RUN_NUMBER}"; title="Axolochi's Craft 26.2 test build ${GITHUB_RUN_NUMBER}"; kind=(--prerelease)
+          fi
+          {
+            echo "Axolochi's Craft 26.2 - one standalone HTML, built from public 26.2 source."
+            echo
+            echo "Mods built in (known-good set):"
+            ls mods | grep '\.jar$' | sed 's/^/- /'
+            if [ -s eml/mod-check.md ]; then echo; sed 's/^## Mod check$/### Mod check/' eml/mod-check.md; fi
+          } > notes.md
+          gh release create "$tag" out/axolochis-craft-26.2.html --title "$title" --notes-file notes.md "${kind[@]}"

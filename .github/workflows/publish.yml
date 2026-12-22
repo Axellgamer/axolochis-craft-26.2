@@ -31,17 +31,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -la out
-          test -f out/axolochis-craft-26.2.html
+          mkdir -p release
+          FILE="$(find out -name axolochis-craft-26.2.html -type f | head -1)"
+          test -n "$FILE"
+          cp "$FILE" release/axolochis-craft-26.2.html
+          ls -la release
           {
             echo "Axolochi's Craft 26.2 - one standalone HTML, built from public 26.2 source."
             echo
             echo "Built by run ${GITHUB_RUN_ID}; build run ${{ inputs.run_id }}."
             echo "File: axolochis-craft-26.2.html"
-            echo
-            echo "Published from the artifact of the successful build."
           } > notes.md
-          gh release create v26.2 out/axolochis-craft-26.2.html \
+          gh release create v26.2 release/axolochis-craft-26.2.html \
             --title "Axolochi's Craft 26.2" \
             --notes-file notes.md \
             --latest

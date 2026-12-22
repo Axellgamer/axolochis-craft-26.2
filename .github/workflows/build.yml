@@ -57,6 +57,9 @@ jobs:
           cp pipeline/mods/fabric-api-*.jar mods/
           cp pipeline/mods/modmenu-*.jar mods/
           cp pipeline/mods/placeholder-api-*.jar mods/
+          # Create Fly: main jar for 26.2 Fabric (not the server or sources jar).
+          curl -fsSL --retry 5 -o mods/create-fly-26.2-6.0.9-3.jar \
+            https://cdn.modrinth.com/data/dKvj0eNn/versions/e32XSeJW/create-fly-26.2-6.0.9-3.jar
           ls -la mods
 
       - name: Download the Eaglercraft 26.2 workspace

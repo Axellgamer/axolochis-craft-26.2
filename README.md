@@ -33,6 +33,11 @@ test pre-release.
 See [BRANDING.md](BRANDING.md). The name appears in `tools/brand.py` and in the
 workflow file.
 
+## Client icon
+
+Put the finished icon at `icon/axolochi-icon.png` (512 x 512 PNG). The build
+uses it as the page icon when the file is there. See [icon/README.md](icon/README.md).
+
 ## Credits and licenses
 
 This project does not include Minecraft code or assets. Each build downloads
@@ -54,12 +59,6 @@ This repository's own files use the Apache-2.0 license in [LICENSE](LICENSE).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or
 Microsoft.
-
-## Client icon
-
-Put the finished icon at `branding/axolochi-icon.png` (512 x 512 PNG). The build
-uses it as the page icon when the file is there. See
-[branding/README.md](branding/README.md).
 
 ## Private material
 

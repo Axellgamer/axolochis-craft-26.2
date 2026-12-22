@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Axolotl Client launcher</title>
+<style>
+  :root {
+    --bg: #050a1e;
+    --panel: #0d1733;
+    --panel-2: #13224a;
+    --line: #23386b;
+    --text: #eaf4ff;
+    --muted: #9fb6d8;
+    --accent: #35c5f0;
+    --ok: #59d68c;
+    --warn: #ffc857;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #122452 0%, var(--bg) 60%) fixed;
+    color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 12px 40px;
+  }
+  main { max-width: 780px; margin: 0 auto; }
+  header { text-align: center; padding: 8px 0 18px; }
+  .logo {
+    width: 96px; height: 96px; border-radius: 20px; object-fit: cover;
+    box-shadow: 0 0 40px rgba(53,197,240,.35); background: var(--panel-2);
+  }
+  h1 { margin: 10px 0 2px; font-size: 28px; letter-spacing: .5px; }
+  .by { margin: 0; color: var(--accent); font-size: 13px; letter-spacing: 3px; }
+  .card {
+    background: linear-gradient(180deg, var(--panel) 0%, #0a1130 100%);
+    border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 12px 0;
+  }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin: 0 0 10px; }
+  .mod { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid #1b2b52; }
+  .mod:last-child { border-bottom: 0; }
+  .mod .name { flex: 1; min-width: 0; }
+  .mod .name b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .mod .name span { color: var(--muted); font-size: 13px; }
+  .switch {
+    flex: none; width: 56px; height: 34px; border-radius: 20px; border: 2px solid var(--line);
+    background: #0a1029; color: var(--muted); font-size: 12px; cursor: pointer; position: relative;
+  }
+  .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #04222e; }
+  .switch:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .tag { display: inline-block; margin-top: 4px; font-size: 11px; letter-spacing: .6px; color: var(--warn); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type="text"], input[type="url"] {
+    flex: 1 1 220px; min-height: 52px; padding: 0 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: #081027; color: var(--text); font-size: 16px;
+  }
+  button.big, a.big {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 52px; padding: 0 18px; border-radius: 12px; border: 0;
+    background: var(--accent); color: #04222e; font: 600 16px inherit; text-decoration: none;
+    cursor: pointer;
+  }
+  button.big.secondary, a.big.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+  button.big:focus-visible, a.big:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .status { display: grid; gap: 6px; }
+  .status .line { display: flex; justify-content: space-between; gap: 10px; }
+  .status .line span:first-child { color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--warn); }
+  .dot.ok { background: var(--ok); }
+  .dot.bad { background: #ff6b6b; }
+  p.note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .hint { color: var(--muted); font-size: 13px; min-height: 18px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+  @media (max-width: 420px) {
+    h1 { font-size: 24px; }
+    .card { padding: 12px; }
+    button.big, a.big { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo" src="../icon/axolochi-icon.png" alt="Axolotl Client icon"
+         onerror="this.onerror=null;this.style.display='none'">
+    <h1>Axolotl Client</h1>
+    <p class="by">BY AXOLOCHI</p>
+  </header>
+
+  <section class="card" aria-labelledby="mods-h">
+    <h2 id="mods-h">Mods in the client</h2>
+    <div id="mods"></div>
+    <p class="note">Switches are saved in this browser only. They do not change the
+      GitHub build yet: the build uses the mod list in the repository.</p>
+  </section>
+
+  <section class="card" aria-labelledby="add-h">
+    <h2 id="add-h">Add a mod</h2>
+    <div class="row">
+      <input type="text" id="add-input" placeholder="Modrinth slug or jar URL (26.2 Fabric)"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="big" id="add-btn" type="button">Add mod</button>
+    </div>
+    <p class="hint" id="add-hint">Example: <code>modmenu</code> or a direct <code>.jar</code> link.</p>
+    <p class="note">A slug is the last part of a Modrinth link:
+      <code>modrinth.com/mod/modmenu</code> gives <code>modmenu</code>.
+      Added mods are stored in this browser. To put them in the build, send the
+      slug or link to Axell; this page cannot change the build without a sign-in.</p>
+  </section>
+
+  <section class="card" aria-labelledby="build-h">
+    <h2 id="build-h">Build</h2>
+    <p class="note" style="margin-top:0">The build runs on GitHub and takes about 40 to 60
+      minutes. GitHub asks you to sign in before you can start a run.</p>
+    <div class="row">
+      <a class="big" href="https://github.com/Axellgamer/axolochis-craft-26.2/actions/workflows/build.yml"
+         target="_blank" rel="noopener">Open the build page</a>
+      <a class="big secondary" id="release-link" href="https://github.com/Axellgamer/axolochis-craft-26.2/releases/latest"
+         target="_blank" rel="noopener">Get the latest HTML</a>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="status-h">
+    <h2 id="status-h">Build status</h2>
+    <div class="status">
+      <div class="line"><span>Last run</span><span id="run-state"><span class="dot"></span>loading</span></div>
+      <div class="line"><span>Started</span><span id="run-time">-</span></div>
+      <div class="line"><span>Latest release</span><span id="rel-state">-</span></div>
+    </div>
+    <p class="note" id="api-note">Read from the public GitHub API. A rate limit can hide this for a while.</p>
+  </section>
+
+  <footer>Axolotl Client 26.2 · built from public Eaglercraft 26.2 source</footer>
+</main>
+
+<script>
+(function () {
+  var OWNER = "Axellgamer";
+  var REPO = "axolochis-craft-26.2";
+  var KEY = "axolotl.launcher.v1";
+  var baked = [
+    { id: "fabric-api", name: "Fabric API", ver: "0.161.0+26.2", note: "library" },
+    { id: "modmenu", name: "Mod Menu", ver: "20.0.3", note: "mod list screen" },
+    { id: "placeholder-api", name: "Placeholder API", ver: "3.1.0-beta.1+26.2", note: "library" }
+  ];
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+  }
+  function save(s) {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  var state = load();
+  state.off = state.off || {};
+  state.extra = state.extra || [];
+  save(state);
+
+  function render() {
+    var box = document.getElementById("mods");
+    box.textContent = "";
+    baked.concat(state.extra.map(function (x) {
+      return { id: x, name: x, ver: "added", note: "not in the build yet" };
+    })).forEach(function (m) {
+      var row = document.createElement("div");
+      row.className = "mod";
+      var name = document.createElement("div");
+      name.className = "name";
+      var b = document.createElement("b");
+      b.textContent = m.name;
+      var s = document.createElement("span");
+      s.textContent = m.ver + " · " + m.note;
+      name.appendChild(b); name.appendChild(s);
+      var sw = document.createElement("button");
+      sw.className = "switch";
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      var on = !state.off[m.id];
+      sw.setAttribute("aria-checked", on ? "true" : "false");
+      sw.setAttribute("aria-label", m.name + (on ? " on" : " off"));
+      sw.textContent = on ? "ON" : "OFF";
+      sw.addEventListener("click", function () {
+        state.off[m.id] = !state.off[m.id];
+        save(state);
+        render();
+      });
+      row.appendChild(name); row.appendChild(sw);
+      box.appendChild(row);
+    });
+    if (baked.every(function (m) { return state.off[m.id]; })) {
+      var p = document.createElement("p");
+      p.className = "tag";
+      p.textContent = "All built-in mods are off in this browser.";
+      box.appendChild(p);
+    }
+  }
+  render();
+
+  document.getElementById("add-btn").addEventListener("click", function () {
+    var input = document.getElementById("add-input");
+    var hint = document.getElementById("add-hint");
+    var raw = (input.value || "").trim();
+    if (!raw) { hint.textContent = "Type a slug or a link first."; return; }
+    var slug = raw;
+    var m = raw.match(/modrinth\.com\/(?:mod|project)\/([a-z0-9-]+)/i);
+    if (m) { slug = m[1]; }
+    if (raw.indexOf("http") === 0 && !/\.jar(\?|$)/i.test(raw)) {
+      hint.textContent = "That link does not end in .jar. Use a direct jar link or a slug.";
+      return;
+    }
+    if (!/^([a-z0-9-]{2,}|https?:\/\/.+\.jar(\?.*)?)$/i.test(slug) && raw.indexOf("http") !== 0) {
+      hint.textContent = "Use a Modrinth slug (letters, numbers, dashes) or a jar link.";
+      return;
+    }
+    var value = raw.indexOf("http") === 0 ? raw : slug;
+    if (state.extra.indexOf(value) === -1) { state.extra.push(value); save(state); render(); }
+    input.value = "";
+    hint.textContent = "Saved in this browser: " + value;
+  });
+
+  function text(id, value) { document.getElementById(id).textContent = value; }
+  function getJSON(url) {
+    return fetch(url, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) {
+      if (!r.ok) { throw new Error(r.status); }
+      return r.json();
+    });
+  }
+  getJSON("https://api.github.com/repos/" + OWNER + "/" + REPO + "/actions/workflows/build.yml/runs?per_page=1")
+    .then(function (d) {
+      var run = d.workflow_runs && d.workflow_runs[0];
+      if (!run) { text("run-state", "no runs yet"); return; }
+      var st = run.status === "completed" ? run.conclusion : run.status;
+      var dot = document.createElement("span");
+      dot.className = "dot" + (st === "success" ? " ok" : (st === "failure" ? " bad" : ""));
+      var el = document.getElementById("run-state");
+      el.textContent = "";
+      el.appendChild(dot);
+      el.appendChild(document.createTextNode(st || "unknown"));
+      text("run-time", new Date(run.created_at).toLocaleString());
+    })
+    .catch(function () { text("run-state", "could not load"); });
+
+  getJSON("https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases/latest")
+    .then(function (r) {
+      text("rel-state", r.tag_name || r.name || "release");
+      document.getElementById("release-link").href = r.html_url;
+    })
+    .catch(function () { text("rel-state", "no release yet"); });
+})();
+</script>
+</body>
+</html>

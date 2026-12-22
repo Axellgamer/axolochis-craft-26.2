@@ -80,13 +80,18 @@ def patch_version_line(ws):
     )
 
 
-def patch_page(path, texts):
+def patch_page(path):
+    """Brand one HTML shell. The two shells differ, so only the title is required."""
     text = read(path)
     if MARKER in text:
         return
-    changed = text
-    changed = re.sub(r"<title>Eaglercraft[^<]*</title>", "<title>%s</title>" % NAME, changed, count=1)
-    changed = re.sub(r"Loading Eaglercraft [^<\u2026]*(\u2026|\.\.\.)?", "Loading %s\u2026" % NAME, changed, count=1)
+    changed = re.sub(r"<title>Eaglercraft[^<]*</title>", "<title>%s</title>" % NAME, text, count=1)
+    changed = re.sub(
+        r"Loading Eaglercraft [^<\u2026]*(\u2026|\.\.\.)?",
+        "Loading %s\u2026" % NAME,
+        changed,
+        count=1,
+    )
     changed = changed.replace('alt="EaglercraftX Wasm-GC"', 'alt="%s"' % NAME)
     changed = changed.replace("Eaglercraft could not continue.", "%s could not continue." % NAME)
     changed = changed.replace(
@@ -95,9 +100,8 @@ def patch_page(path, texts):
     )
     changed = changed.replace("<!-- AXOLOCHI_BRAND -->", "")
     changed = changed.replace("</head>", "<!-- AXOLOCHI_BRAND -->\n</head>", 1)
-    for token in ("<title>%s</title>" % NAME, "Loading %s" % NAME, MARKER):
-        if token not in changed:
-            sys.exit("brand: %s is missing %r after patching" % (path, token))
+    if "<title>%s</title>" % NAME not in changed:
+        sys.exit("brand: %s has no Eaglercraft page title to replace" % path)
     write(path, changed)
     print("[brand] page text patched in %s" % os.path.relpath(path))
 
@@ -116,7 +120,7 @@ def main():
     for rel in pages:
         path = os.path.join(ws, rel)
         if os.path.isfile(path):
-            patch_page(path, NAME)
+            patch_page(path)
             found += 1
     if not found:
         sys.exit("brand: no index.html found in the workspace")

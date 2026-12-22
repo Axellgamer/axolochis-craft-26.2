@@ -1,8 +1,7 @@
 name: Publish release from a build
 
-# Takes the HTML from a finished "Build Axolochi's Craft 26.2" run and publishes
-# it as a normal GitHub Release. No rebuild, so this takes a minute.
-# Use it when the build succeeded but the release is a test pre-release.
+# Takes the HTML from a finished build run and publishes it as a normal GitHub
+# Release. No rebuild, so this takes a minute.
 
 on:
   workflow_dispatch:
@@ -10,7 +9,14 @@ on:
       run_id:
         description: "Build run id (number from the run URL)"
         required: true
-        default: "51105981377"
+      tag:
+        description: "Release tag"
+        required: true
+        default: "26.2-menu"
+      title:
+        description: "Release title"
+        required: true
+        default: "Axolotl Client 26.2 (new menu)"
 
 permissions:
   contents: write
@@ -39,12 +45,14 @@ jobs:
           cp "$FILE" release/axolochis-craft-26.2.html
           ls -la release
           {
-            echo "Axolochi's Craft 26.2 - one standalone HTML, built from public 26.2 source."
+            echo "Axolotl Client 26.2 - one standalone HTML, built from public 26.2 source."
             echo
-            echo "Built by run ${GITHUB_RUN_ID}; build run ${{ inputs.run_id }}."
+            echo "Custom starry main menu, name and byline patched into the title screen."
+            echo
+            echo "Built by run ${{ inputs.run_id }}; published by run ${GITHUB_RUN_ID}."
             echo "File: axolochis-craft-26.2.html"
           } > notes.md
-          gh release create v26.2 release/axolochis-craft-26.2.html \
-            --title "Axolochi's Craft 26.2" \
+          gh release create "${{ inputs.tag }}" release/axolochis-craft-26.2.html \
+            --title "${{ inputs.title }}" \
             --notes-file notes.md \
             --latest

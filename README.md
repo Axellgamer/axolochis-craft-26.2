@@ -1,9 +1,15 @@
-# Axolochi's Craft 26.2
+# Axolotl Client 26.2
 
-A browser client for Eaglercraft 26.2, built as one HTML file and named
-**Axolochi's Craft**. The build puts real Fabric 26.2 mods into the game during
-the GitHub Actions run, because a browser cannot load a Java jar while the game
-is running.
+A browser client for Eaglercraft 26.2, built as one HTML file. The build puts
+real Fabric 26.2 mods into the game during the GitHub Actions run, because a
+browser cannot load a Java jar while the game is running.
+
+The main menu is custom: a dark starry background, the name **Axolotl Client**
+with **by AXOLOCHI** under it, and the normal buttons. It does not use the
+vanilla panorama or the Minecraft logo.
+
+**Launcher:** https://axellgamer.github.io/axolochis-craft-26.2/launcher.html
+(see [docs/launcher.html](docs/launcher.html)).
 
 This is a new project. The old 1.21.1 build in
 `Axellgamer/neoforge-1.21.1-browser` is separate and is not changed.
@@ -13,8 +19,8 @@ This is a new project. The old 1.21.1 build in
 1. Downloads the public Eaglercraft 26.2 workspace at a pinned commit.
 2. Downloads the public mod pipeline (`eagler-modloader-26.2`) at a pinned commit.
 3. Copies the known-good mods: Fabric API, Mod Menu 20.0.3, Placeholder API.
-4. Renames the client with `tools/brand.py` (menu wordmark, version line, page title,
-   boot text).
+4. Runs `tools/brand.py`: the name, the byline, the starry title screen, the
+   page title and the boot text.
 5. Checks the mods, applies them to the game, compiles WebAssembly, and packages
    `axolochis-craft-26.2.html`.
 6. Publishes the HTML as a GitHub Release.
@@ -25,18 +31,27 @@ GitHub runner for a public repository.
 ## Build it
 
 Open **Actions**, choose **Build Axolochi's Craft 26.2**, and press
-**Run workflow**. Tick `release` for a normal release, or leave it clear for a
-test pre-release.
+**Run workflow**. GitHub asks you to sign in. Tick `release` for a normal
+release, or leave it clear for a test pre-release.
 
-## Branding
+The launcher page reads the last run and the latest release from the public
+GitHub API. Its mod switches are saved in the browser only; they do not change
+the build yet.
 
-See [BRANDING.md](BRANDING.md). The name appears in `tools/brand.py` and in the
-workflow file.
+## FancyMenu
+
+FancyMenu 3.11.2-26.2-fabric, Konkrete and Melody are not in the build. The
+jars use desktop-only Java (217 `java.awt` references, `ImageIO`, LWJGL and
+thread pools) and its layout preset needs the FancyMenu editor. The browser
+build cannot be trusted to render it, so the menu is patched in the client's own
+title-screen code instead. See [BRANDING.md](BRANDING.md).
 
 ## Client icon
 
-Put the finished icon at `icon/axolochi-icon.png` (512 x 512 PNG). The build
-uses it as the page icon when the file is there. See [icon/README.md](icon/README.md).
+Put the icon at `icon/axolochi-icon.png` (512 x 512 PNG). The build uses it as
+the page icon when the file is there. No icon file is in the repo yet; the
+attached picture did not reach the build machine. See
+[icon/README.md](icon/README.md).
 
 ## Credits and licenses
 
